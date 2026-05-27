@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>usedcars.com — AI Search Prototype</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --uc-red: #c8102e;
+      --uc-navy: #1a3c5e;
+      --uc-gray: #f4f6f8;
+      --uc-border: #dde2e8;
+      --uc-text: #1a2330;
+      --uc-muted: #6b7a8d;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      color: var(--uc-text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ── Top nav ── */
+    #nav {
+      background: #fff;
+      border-bottom: 1px solid var(--uc-border);
+      height: 56px;
+      display: flex;
+      align-items: center;
+      padding: 0 24px;
+      gap: 32px;
+      flex-shrink: 0;
+      z-index: 10;
+    }
+
+    /* ── Main split ── */
+    #main {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    #left-panel {
+      width: 57%;
+      flex-shrink: 0;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+    }
+
+    #right-panel {
+      flex: 1;
+      background: #fff;
+      border-left: 1px solid var(--uc-border);
+      overflow-y: auto;
+      padding: 24px;
+    }
+
+    /* ── Hero ── */
+    #hero {
+      flex: 1;
+      background-image: url('https://images.unsplash.com/photo-1477959858617-67f85cf4f1df?w=1400&q=80');
+      background-size: cover;
+      background-position: center;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 32px 24px;
+    }
+
+    /* ── Search card ── */
+    .search-card {
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 8px 40px rgba(0,0,0,0.18);
+      padding: 28px 28px 24px;
+      width: 100%;
+      max-width: 560px;
+    }
+
+    .search-card h1 {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--uc-navy);
+      margin-bottom: 16px;
+    }
+
+    .search-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .search-input {
+      flex: 1;
+      border: 1.5px solid var(--uc-border);
+      border-radius: 6px;
+      padding: 10px 14px;
+      font-size: 14px;
+      outline: none;
+      transition: border-color .15s;
+      font-family: inherit;
+    }
+    .search-input:focus { border-color: var(--uc-red); }
+
+    .search-btn {
+      background: var(--uc-red);
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 10px 18px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: background .15s;
+      font-family: inherit;
+    }
+    .search-btn:hover { background: #a50e26; }
+    .search-btn:disabled { background: #ccc; cursor: not-allowed; }
+
+    /* ── Chips ── */
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+    .chip {
+      background: #eef4fb;
+      color: var(--uc-navy);
+      border: 1px solid #c2d8f0;
+      border-radius: 20px;
+      padding: 4px 10px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: background .15s;
+      user-select: none;
+    }
+    .chip:hover { background: #d4e7f7; }
+
+    /* ── Mode toggle ── */
+    .mode-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 16px;
+      font-size: 12px;
+      color: var(--uc-muted);
+    }
+    .mode-pill {
+      display: flex;
+      border: 1px solid var(--uc-border);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+    .mode-btn {
+      background: #fff;
+      border: none;
+      padding: 5px 12px;
+      font-size: 12px;
+      cursor: pointer;
+      color: var(--uc-muted);
+      border-right: 1px solid var(--uc-border);
+      transition: background .15s, color .15s;
+      font-family: inherit;
+    }
+    .mode-btn:last-child { border-right: none; }
+    .mode-btn.active { background: var(--uc-navy); color: #fff; }
+
+    /* ── Standard filter row ── */
+    .filter-divider {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 12px;
+      color: var(--uc-muted);
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .filter-divider::before, .filter-divider::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--uc-border);
+    }
+    .filter-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .filter-select {
+      flex: 1;
+      min-width: 100px;
+      border: 1.5px solid var(--uc-border);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 13px;
+      background: #fff;
+      color: var(--uc-text);
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    /* ── Error ── */
+    .search-error {
+      color: var(--uc-red);
+      font-size: 13px;
+      margin-top: 8px;
+      display: none;
+    }
+
+    /* ── Right panel ── */
+    #right-panel h2 {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--uc-navy);
+      margin-bottom: 4px;
+    }
+    .result-subtitle {
+      font-size: 13px;
+      color: var(--uc-muted);
+      margin-bottom: 20px;
+    }
+    .car-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .car-card {
+      border: 1px solid var(--uc-border);
+      border-radius: 8px;
+      overflow: hidden;
+      background: #fff;
+      transition: box-shadow .15s;
+    }
+    .car-card:hover { box-shadow: 0 4px 16px rgba(0,0,0,0.1); }
+    .car-card img {
+      width: 100%;
+      aspect-ratio: 4/3;
+      object-fit: cover;
+      display: block;
+    }
+    .car-card-body { padding: 10px; }
+    .car-card-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--uc-text);
+      margin-bottom: 2px;
+    }
+    .car-card-price {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--uc-red);
+      margin-bottom: 2px;
+    }
+    .car-card-meta { font-size: 11px; color: var(--uc-muted); margin-bottom: 6px; }
+    .car-card-desc { font-size: 11px; color: var(--uc-muted); line-height: 1.4; margin-bottom: 8px; }
+    .car-card-btns { display: flex; gap: 6px; }
+    .btn-primary {
+      background: var(--uc-red);
+      color: #fff;
+      border: none;
+      border-radius: 4px;
+      padding: 5px 8px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      flex: 1;
+      font-family: inherit;
+    }
+    .btn-secondary {
+      background: #fff;
+      color: var(--uc-navy);
+      border: 1.5px solid var(--uc-navy);
+      border-radius: 4px;
+      padding: 5px 8px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      flex: 1;
+      font-family: inherit;
+    }
+    .see-all-btn {
+      display: block;
+      width: 100%;
+      background: var(--uc-navy);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 13px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+      margin-top: 8px;
+      text-decoration: none;
+      transition: background .15s;
+    }
+    .see-all-btn:hover { background: #122a42; }
+    .more-listings-label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--uc-text);
+      margin: 16px 0 10px;
+    }
+    .nav-link { color: var(--uc-text); text-decoration: none; font-size: 14px; font-weight: 500; }
+    .nav-link:hover { color: var(--uc-red); }
+
+    /* ── AI Reasoning box ── */
+    .thinking-box {
+      background: #f0f4f8;
+      border-left: 3px solid var(--uc-navy);
+      border-radius: 6px;
+      padding: 14px 16px;
+      margin-bottom: 20px;
+    }
+    .thinking-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--uc-navy);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 6px;
+    }
+    .thinking-text {
+      font-size: 13px;
+      color: var(--uc-text);
+      line-height: 1.5;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 0.3; }
+      50% { opacity: 1; }
+    }
+    .loading-pulse { animation: pulse 1.2s ease-in-out infinite; }
+  </style>
+</head>
+<body>
+
+  <!-- Nav -->
+  <nav id="nav">
+    <div id="logo"></div>
+    <div id="nav-links"></div>
+    <div id="nav-right"></div>
+  </nav>
+
+  <!-- Split screen -->
+  <div id="main">
+    <div id="left-panel">
+      <div id="hero"></div>
+    </div>
+    <div id="right-panel">
+      <p style="color: var(--uc-muted); margin-top: 40px; text-align: center;">
+        Results will appear here after you search.
+      </p>
+    </div>
+  </div>
+
+  <script>
+    // ── Config ────────────────────────────────────────────────────────────────────
+    const OPENAI_API_KEY = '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';
+
+    // ── Nav bar ───────────────────────────────────────────────────────────────────
+    document.getElementById('logo').innerHTML = `
+      <a href="https://www.usedcars.com" target="_blank" style="text-decoration:none;display:flex;align-items:center;gap:1px;">
+        <span style="font-size:22px;font-weight:800;color:var(--uc-red);letter-spacing:-0.5px;">used</span><span style="font-size:22px;font-weight:800;color:var(--uc-navy);letter-spacing:-0.5px;">cars</span><span style="background:var(--uc-red);color:#fff;font-size:11px;font-weight:700;padding:2px 4px;border-radius:2px;vertical-align:super;letter-spacing:0;">.com</span>
+      </a>`;
+
+    document.getElementById('nav-links').innerHTML = `
+      <a class="nav-link" href="#">Cars for Sale</a>
+      <a class="nav-link" href="#">Sell My Car</a>
+      <a class="nav-link" href="#">Research</a>`;
+
+    document.getElementById('nav-right').innerHTML = `
+      <div style="display:flex;align-items:center;gap:12px;font-size:13px;color:var(--uc-muted);">
+        <span>📍 Zip Code <strong>84002</strong></span>
+      </div>`;
+    document.getElementById('nav-right').style.marginLeft = 'auto';
+
+    // ── Hero + search card ────────────────────────────────────────────────────────
+    document.getElementById('hero').innerHTML = `
+      <div class="search-card">
+        <h1>Find Your Next Car with AI</h1>
+
+        <div class="search-row">
+          <input
+            id="ai-input"
+            class="search-input"
+            type="text"
+            placeholder="Describe your perfect car... (e.g., 'Safe family SUV under $25k with good MPG')"
+          />
+          <button id="search-btn" class="search-btn" onclick="handleSearch()">
+            ✦ Search with AI
+          </button>
+        </div>
+
+        <div class="chips">
+          <span class="chip" onclick="submitChip('High-MPG commuter cars')">+ High-MPG commuter cars</span>
+          <span class="chip" onclick="submitChip('Trucks for towing near me')">+ Trucks for towing near me</span>
+          <span class="chip" onclick="submitChip('Reliable first cars for teens')">+ Reliable first cars for teens</span>
+        </div>
+
+        <div class="mode-row">
+          Mode:
+          <div class="mode-pill">
+            <button class="mode-btn" id="mode-A" onclick="setMode('A')">Redirect</button>
+            <button class="mode-btn active" id="mode-B" onclick="setMode('B')">Preview</button>
+            <button class="mode-btn" id="mode-C" onclick="setMode('C')">Cards</button>
+          </div>
+        </div>
+
+        <div class="filter-divider">Standard Filter Search</div>
+
+        <div class="filter-row">
+          <select class="filter-select">
+            <option value="">Select a Make</option>
+            <option>Toyota</option><option>Ford</option><option>Chevrolet</option>
+            <option>Honda</option><option>Nissan</option><option>Subaru</option>
+            <option>Jeep</option><option>BMW</option><option>Hyundai</option>
+          </select>
+          <select class="filter-select">
+            <option value="">Select a Model</option>
+          </select>
+          <select class="filter-select" style="max-width:110px;">
+            <option>50 miles</option><option>25 miles</option>
+            <option>100 miles</option><option>250 miles</option>
+          </select>
+        </div>
+
+        <div id="search-error" class="search-error"></div>
+      </div>`;
+
+    // ── Filter → URL mapping ──────────────────────────────────────────────────────
+    const MPG_MAP = {
+      '10+': { city: 6,  hwy: 5  },
+      '20+': { city: 11, hwy: 9  },
+      '30+': { city: 17, hwy: 14 },
+      '40+': { city: 22, hwy: 18 },
+    };
+
+    function buildFilterURL(filters) {
+      const segments = [];
+      if (filters.make)         segments.push(`make-${filters.make.toLowerCase().replace(/\s+/g, '-')}`);
+      if (filters.model)        segments.push(`model-${filters.model.toLowerCase().replace(/\s+/g, '-')}`);
+      if (filters.bodyType)     segments.push(`bodyTypes-${filters.bodyType.toLowerCase()}`);
+      if (filters.priceMin)     segments.push(`priceMin-${filters.priceMin}`);
+      if (filters.priceMax)     segments.push(`priceMax-${filters.priceMax}`);
+      if (filters.driveType)    segments.push(`driveTypes-${filters.driveType.toLowerCase()}`);
+      if (filters.fuelType)     segments.push(`fuelTypes-${filters.fuelType.toLowerCase()}`);
+      if (filters.mpg && MPG_MAP[filters.mpg]) {
+        const { city, hwy } = MPG_MAP[filters.mpg];
+        segments.push(`mileageCityMin-${city}`);
+        segments.push(`mileageHwyMin-${hwy}`);
+      }
+      if (filters.mileageMax)   segments.push(`mileageMax-${filters.mileageMax}`);
+      if (filters.yearMin)      segments.push(`yearMin-${filters.yearMin}`);
+      if (filters.yearMax)      segments.push(`yearMax-${filters.yearMax}`);
+      if (filters.transmission) segments.push(`transmission-${filters.transmission === 'automatic' ? 'A' : 'M'}`);
+      if (filters.color)        segments.push(`colors-${filters.color.toLowerCase()}`);
+      if (filters.dealRating)   segments.push(`dealRating-${filters.dealRating}`);
+      if (segments.length === 0) return null;
+      return `https://www.usedcars.com/buy/${segments.join('/')}`;
+    }
+
+    function describeFilters(filters) {
+      const parts = [];
+      if (filters.make)        parts.push(filters.make.charAt(0).toUpperCase() + filters.make.slice(1));
+      if (filters.model)       parts.push(filters.model.toUpperCase());
+      if (filters.bodyType)    parts.push(filters.bodyType.charAt(0).toUpperCase() + filters.bodyType.slice(1) + 's');
+      if (filters.priceMax)    parts.push(`under $${Number(filters.priceMax).toLocaleString()}`);
+      if (filters.priceMin)    parts.push(`over $${Number(filters.priceMin).toLocaleString()}`);
+      if (filters.mpg)         parts.push(`${filters.mpg} MPG`);
+      if (filters.mileageMax)  parts.push(`under ${Number(filters.mileageMax).toLocaleString()} miles`);
+      if (filters.yearMin)     parts.push(`${filters.yearMin}+`);
+      if (filters.fuelType)    parts.push(filters.fuelType.charAt(0).toUpperCase() + filters.fuelType.slice(1));
+      if (filters.driveType)   parts.push(filters.driveType.toUpperCase());
+      return parts.length > 0 ? parts.join(', ') : 'your search criteria';
+    }
+
+    // ── Inline tests ──────────────────────────────────────────────────────────────
+    function runTests() {
+      let passed = 0; let failed = 0;
+      function assert(label, condition) {
+        if (condition) { console.log('✅', label); passed++; }
+        else           { console.error('❌', label); failed++; }
+      }
+      assert('make only',
+        buildFilterURL({ make: 'toyota' }) === 'https://www.usedcars.com/buy/make-toyota');
+      assert('make + priceMax',
+        buildFilterURL({ make: 'ford', priceMax: 20000 }) ===
+        'https://www.usedcars.com/buy/make-ford/priceMax-20000');
+      assert('mpg 30+ expands to city+hwy segments',
+        buildFilterURL({ mpg: '30+' }) ===
+        'https://www.usedcars.com/buy/mileageCityMin-17/mileageHwyMin-14');
+      assert('mileageMax',
+        buildFilterURL({ mileageMax: 70000 }) ===
+        'https://www.usedcars.com/buy/mileageMax-70000');
+      assert('transmission automatic → A',
+        buildFilterURL({ transmission: 'automatic' }) ===
+        'https://www.usedcars.com/buy/transmission-A');
+      assert('transmission manual → M',
+        buildFilterURL({ transmission: 'manual' }) ===
+        'https://www.usedcars.com/buy/transmission-M');
+      assert('empty filters returns null',
+        buildFilterURL({}) === null);
+      assert('make with spaces hyphenated',
+        buildFilterURL({ make: 'land rover' }) ===
+        'https://www.usedcars.com/buy/make-land-rover');
+      assert('describeFilters make+price',
+        describeFilters({ make: 'toyota', priceMax: 25000 }) === 'Toyota, under $25,000');
+      assert('describeFilters empty returns fallback',
+        describeFilters({}) === 'your search criteria');
+      console.log(`\nTests: ${passed} passed, ${failed} failed`);
+    }
+    runTests();
+
+    // ── OpenAI integration ────────────────────────────────────────────────────────
+    const SYSTEM_PROMPT = `You are an expert automotive advisor. The user will describe what they're looking for in natural language. Use your knowledge of cars — reliability, safety ratings, ownership costs, market reputation — to understand what they actually need, then express that as search filters.
+
+Return a JSON object with two fields:
+- "reasoning": 1-2 sentences explaining what you understood and what filters you chose and why
+- "filters": the search filters
+
+Available filters (omit any the user's request doesn't call for):
+{
+  "make": string,
+  "model": string,
+  "bodyType": "suv" | "sedan" | "truck" | "hatchback" | "coupe" | "convertible" | "wagon",
+  "priceMin": number,
+  "priceMax": number,
+  "yearMin": number,
+  "yearMax": number,
+  "mileageMax": number,
+  "mpg": "10+" | "20+" | "30+" | "40+",
+  "driveType": "awd" | "4wd" | "fwd" | "rwd",
+  "fuelType": "gas" | "hybrid" | "electric" | "diesel",
+  "transmission": "automatic" | "manual",
+  "color": string,
+  "dealRating": "great_deal" | "good_deal" | "fair_deal"
+}
+
+Rules:
+- If the user names a specific make or model, always include it in filters
+- Your reasoning and filters must agree — if reasoning mentions a make, filters must include it
+- Ignore location mentions
+- Never return empty filters
+- Return only raw JSON, no backticks, no markdown`;
+
+    async function callOpenAI(query) {
+      const response = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${OPENAI_API_KEY}`,
+        },
+        body: JSON.stringify({
+          model: 'gpt-4o',
+          temperature: 0,
+          messages: [
+            { role: 'system', content: SYSTEM_PROMPT },
+            { role: 'user',   content: query },
+          ],
+        }),
+      });
+      if (!response.ok) {
+        const err = await response.json().catch(() => ({}));
+        throw new Error(err.error?.message || `OpenAI API error ${response.status}`);
+      }
+      const data = await response.json();
+      const raw = data.choices[0].message.content.trim();
+      let parsed;
+      try {
+        parsed = JSON.parse(raw);
+      } catch {
+        throw new Error('AI returned an unexpected response format. Please try rephrasing.');
+      }
+      // Support both { reasoning, filters } shape and legacy plain filters object
+      const reasoning = typeof parsed.reasoning === 'string' ? parsed.reasoning : null;
+      const filters   = parsed.filters && typeof parsed.filters === 'object' ? parsed.filters : parsed;
+      return { reasoning, filters };
+    }
+
+    // ── Mock car data ─────────────────────────────────────────────────────────────
+    const MOCK_CARS = [
+      {
+        title: '2021 Toyota RAV4 XLE AWD',
+        price: '$23,450',
+        miles: '41,200 miles',
+        img: 'https://images.unsplash.com/photo-1619767886558-efdc259cde1a?w=400&q=70',
+        desc: 'AWD, Sunroof, Leather Seats',
+      },
+      {
+        title: '2022 Subaru Outback AWD',
+        price: '$24,990',
+        miles: '28,500 miles',
+        img: 'https://images.unsplash.com/photo-1533473359331-0135ef1b58bf?w=400&q=70',
+        desc: 'AWD, Apple CarPlay, Blind Spot Monitoring',
+      },
+      {
+        title: '2019 Honda CR-V EX AWD',
+        price: '$21,800',
+        miles: '54,300 miles',
+        img: 'https://images.unsplash.com/photo-1494976388531-d1058494cdd8?w=400&q=70',
+        desc: 'AWD, Heated Seats, Backup Camera',
+      },
+    ];
+
+    // ── Loading / empty panel states ──────────────────────────────────────────────
+    function showThinkingState() {
+      const panel = document.getElementById('right-panel');
+      panel.innerHTML = `
+        <div class="thinking-box" style="margin-top:40px;">
+          <div class="thinking-label">AI Thinking</div>
+          <div class="thinking-text loading-pulse" style="color:var(--uc-muted);">
+            Analyzing your request…
+          </div>
+        </div>`;
+    }
+
+    function clearRightPanel() {
+      const panel = document.getElementById('right-panel');
+      panel.innerHTML = `<p style="color:var(--uc-muted);margin-top:40px;text-align:center;">Results will appear here after you search.</p>`;
+    }
+
+    // ── Results rendering ─────────────────────────────────────────────────────────
+    function renderResults(filters, url, mode, reasoning) {
+      const panel = document.getElementById('right-panel');
+      const description = describeFilters(filters);
+
+      const reasoningHTML = reasoning
+        ? `<div class="thinking-box">
+             <div class="thinking-label">AI Reasoning</div>
+             <div class="thinking-text">${reasoning}</div>
+           </div>`
+        : '';
+
+      const filterTagMap = {
+        make:        v => v.charAt(0).toUpperCase() + v.slice(1),
+        model:       v => v.toUpperCase(),
+        bodyType:    v => v.charAt(0).toUpperCase() + v.slice(1),
+        priceMax:    v => `Under $${Number(v).toLocaleString()}`,
+        priceMin:    v => `Over $${Number(v).toLocaleString()}`,
+        mpg:         v => `${v} MPG`,
+        mileageMax:  v => `Under ${Number(v).toLocaleString()} mi`,
+        yearMin:     v => `${v}+`,
+        yearMax:     v => `Up to ${v}`,
+        fuelType:    v => v.charAt(0).toUpperCase() + v.slice(1),
+        driveType:   v => v.toUpperCase(),
+        transmission:v => v.charAt(0).toUpperCase() + v.slice(1),
+        color:       v => v.charAt(0).toUpperCase() + v.slice(1),
+        dealRating:  v => v.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()),
+      };
+      const filterTags = Object.entries(filters)
+        .filter(([k]) => filterTagMap[k])
+        .map(([k, v]) => `<span style="display:inline-block;background:#e8f0fb;color:var(--uc-navy);border:1px solid #c2d8f0;border-radius:20px;padding:3px 10px;font-size:11px;font-weight:600;">${filterTagMap[k](String(v))}</span>`)
+        .join(' ');
+      const filterTagsHTML = filterTags
+        ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px;">${filterTags}</div>`
+        : '';
+
+      function cardHTML(car) {
+        if (mode === 'C') {
+          return `
+            <a href="${url}" target="_blank" class="car-card" style="display:block;text-decoration:none;color:inherit;">
+              <img src="${car.img}" alt="${car.title}" loading="lazy" />
+              <div class="car-card-body">
+                <div class="car-card-title">${car.title}</div>
+                <div class="car-card-price">${car.price}</div>
+                <div class="car-card-meta">${car.miles}</div>
+                <div class="car-card-desc">${car.desc}</div>
+              </div>
+            </a>`;
+        }
+        return `
+          <div class="car-card">
+            <img src="${car.img}" alt="${car.title}" loading="lazy" />
+            <div class="car-card-body">
+              <div class="car-card-title">${car.title}</div>
+              <div class="car-card-price">${car.price}</div>
+              <div class="car-card-meta">${car.miles}</div>
+              <div class="car-card-desc">${car.desc}</div>
+              <div class="car-card-btns">
+                <button class="btn-primary">Check Availability</button>
+                <button class="btn-secondary">Get Price</button>
+              </div>
+            </div>
+          </div>`;
+      }
+
+      const carCards = MOCK_CARS.map(cardHTML).join('');
+      const seeAllBtn = mode === 'B'
+        ? `<a class="see-all-btn" href="${url}" target="_blank">See all results on usedcars.com →</a>`
+        : '';
+
+      panel.innerHTML = `
+        ${reasoningHTML}
+        ${filterTagsHTML}
+        <h2>Top AI Recommendations</h2>
+        <div class="car-grid">${carCards}</div>
+        ${seeAllBtn}
+        <div class="more-listings-label">More Local Listings</div>
+        <div class="car-grid">${MOCK_CARS.map(cardHTML).join('')}</div>`;
+    }
+
+    // ── Mode management ───────────────────────────────────────────────────────────
+    let currentMode = 'B';
+
+    function setMode(mode) {
+      currentMode = mode;
+      ['A', 'B', 'C'].forEach(m => {
+        const btn = document.getElementById(`mode-${m}`);
+        if (btn) btn.classList.toggle('active', m === mode);
+      });
+    }
+
+    // ── Error helpers ─────────────────────────────────────────────────────────────
+    function showError(msg) {
+      const el = document.getElementById('search-error');
+      if (!el) return;
+      el.textContent = msg;
+      el.style.display = 'block';
+    }
+
+    function clearError() {
+      const el = document.getElementById('search-error');
+      if (el) el.style.display = 'none';
+    }
+
+    // ── Main search handler ───────────────────────────────────────────────────────
+    async function handleSearch() {
+      const input = document.getElementById('ai-input');
+      const btn   = document.getElementById('search-btn');
+      const query = input ? input.value.trim() : '';
+
+      if (!query) {
+        showError("Please describe what car you're looking for.");
+        return;
+      }
+
+      clearError();
+      btn.disabled = true;
+      btn.innerHTML = '⏳ Thinking...';
+      showThinkingState();
+
+      try {
+        const { reasoning, filters } = await callOpenAI(query);
+
+        if (!filters || Object.keys(filters).length === 0) {
+          showError("I couldn't understand that — try describing the make, price range, or features you're looking for.");
+          clearRightPanel();
+          return;
+        }
+
+        const url = buildFilterURL(filters);
+        if (!url) {
+          showError("I couldn't understand that — try describing the make, price range, or features you're looking for.");
+          clearRightPanel();
+          return;
+        }
+
+        if (currentMode === 'A') {
+          window.location.href = url;
+          return;
+        }
+
+        renderResults(filters, url, currentMode, reasoning);
+
+      } catch (err) {
+        showError(err.message || 'Something went wrong. Please try again.');
+        clearRightPanel();
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '✦ Search with AI';
+      }
+    }
+
+    // ── Chip submission ───────────────────────────────────────────────────────────
+    function submitChip(text) {
+      const input = document.getElementById('ai-input');
+      if (input) { input.value = text; handleSearch(); }
+    }
+
+    // ── Enter key ─────────────────────────────────────────────────────────────────
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && document.activeElement && document.activeElement.id === 'ai-input') {
+        handleSearch();
+      }
+    });
+  </script>
+</body>
+</html>
